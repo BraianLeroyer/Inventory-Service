@@ -1,0 +1,44 @@
+# ====================
+# Monorepo / Workspace
+# ====================
+**/node_modules/
+**/target/
+**/*.log
+*.log
+*.tmp
+*.bak
+*.swp
+
+# ====================
+# Environment / Secrets
+# ====================
+.env
+.env.*
+!/.env.example
+**/inventory-service/.env
+**/inventory-service/.env.local
+
+# ====================
+# OS
+# ====================
+.DS_Store
+Thumbs.db
+
+# ====================
+# IDEs
+# ====================
+.idea/
+.vscode/
+*.code-workspace
+.history/
+
+# ====================
+# Scripts (no versionar)
+# ====================
+*.sh
+
+# ====================
+# Documentation / Agent docs
+# ====================
+/agent.md
+*.agent.md

@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: reservacion
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  inventory-service:
+    build:
+      context: ./inventory-service
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/reservacion
+      DB_USERNAME: postgres
+      DB_PASSWORD: 1234
+      JWT_SECRET: MiClaveSuperSecretaParaDesarrollo2026CambiarEnProduccion
+      SERVER_PORT: 8081
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./inventory-service-frontend/frontend-reservacion
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - inventory-service
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
