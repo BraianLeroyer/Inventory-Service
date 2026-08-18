@@ -1,0 +1,214 @@
+@if (!auth.session()) {
+  <main class="auth-shell">
+<section class="auth-card">
+<div class="brand-mark">IS</div>
+<p class="eyebrow">INVENTORY SERVICE</p>
+<h1>{{ mode() === 'login' ? 'Gestioná tus reservas.' : 'Creá tu cuenta.' }}</h1>
+<p class="muted">Reservá espacios de forma simple y consultá tus turnos desde un solo lugar.</p>
+<form (ngSubmit)="submitAuth()">@if (mode() === 'register') { <label>Nombre<input [(ngModel)]="name" name="name" required />
+</label> }<label>Email<input type="email" [(ngModel)]="email" name="email" required />
+</label>
+<label>Contraseña<input type="password" [(ngModel)]="password" name="password" minlength="6" required />
+</label>
+<button class="btn btn-primary" [disabled]="loading()">{{ loading() ? 'Procesando...' : (mode() === 'login' ? 'Ingresar' : 'Registrarme') }}</button>
+</form>
+<button class="btn-link" (click)="mode.set(mode() === 'login' ? 'register' : 'login')">{{ mode() === 'login' ? '¿No tenés cuenta? Registrate' : 'Ya tengo una cuenta' }}</button>
+</section>
+</main>
+} @else {
+  <div class="app-shell">
+<header>
+<div class="brand">
+<span class="brand-mark small">IS</span>
+<span>Inventory Service</span>
+</div>
+<div class="user">
+<span>{{ auth.session()?.name }}</span>
+<span class="role">{{ auth.session()?.role }}</span>
+<button class="btn-link" (click)="logout()">Salir</button>
+</div>
+</header>
+<main class="dashboard">
+<section class="intro">
+<div>
+<p class="eyebrow">PANEL DE RESERVAS</p>
+<h1>Hola, {{ auth.session()?.name }}.</h1>
+<p class="muted">Organizá tus espacios y mantené todo bajo control.</p>
+</div>
+<div class="stat">
+<strong>{{ reservations().length }}</strong>
+<span>{{ auth.session()?.role === 'ADMIN' ? 'reservas totales' : 'tus reservas' }}</span>
+</div>
+</section>
+<div class="content-grid" [class.admin-view]="auth.session()?.role === 'ADMIN'">@if (auth.session()?.role !== 'ADMIN') { <section class="panel form-panel">
+<h2>Nueva reserva</h2>
+<p class="muted">Completá los datos para reservar un espacio.</p>
+<form (ngSubmit)="createReservation()">
+<label>Área<select [(ngModel)]="area" name="area" required>
+<option value="">Seleccionar...</option>@for(a of areas; track $index) {<option [ngValue]="a">{{a}}</option>}</select>
+<span class="optional">o escribí otro</span>@if(area === 'Otro') {<input [(ngModel)]="areaCustom" name="areaCustom" placeholder="Especificá el área" class="area-custom" />} </label>
+<div class="row">
+<label>Fecha<input type="date" [(ngModel)]="date" name="date" required />
+</label>
+<label>Hora<input type="time" [(ngModel)]="time" name="time" required />
+</label>
+</div>
+<label>Notas <span class="optional">opcional</span>
+<textarea [(ngModel)]="notes" name="notes" maxlength="255" rows="3" placeholder="Agregá un detalle">
+</textarea>
+</label>
+<button class="btn btn-primary">Confirmar reserva</button>
+</form>
+</section> }<section class="panel list-panel">@if (auth.session()?.role === 'ADMIN') { <div class="admin-table-container">
+<div class="admin-header">
+<h2>Todas las reservas ({{ pending().length }} pendientes)</h2>
+<button class="btn btn-outline btn-sm" (click)="loadReservations()">Actualizar</button>
+</div> @if (!pending().length) { <p class="muted" style="padding: 12px 0 0;">No hay reservas pendientes.</p> } <table class="reservation-table">
+<thead>
+<tr>
+<th>Usuario</th>
+<th>Área</th>
+<th>Detalles</th>
+<th>Fecha y Hora</th>
+<th>Creado</th>
+<th>Acciones</th>
+</tr>
+</thead>
+<tbody>@for (reservation of pending(); track reservation.id) { <tr>
+<td>{{ reservation.userName }} ({{ reservation.userEmail }})</td>
+<td>{{ reservation.area }}</td>
+<td>{{ reservation.notes || 'Sin notas' }}</td>
+<td>{{ reservation.date }} · {{ reservation.time }}</td>
+<td>{{ reservation.createdAt | date:'short' }}</td>
+<td>
+<button class="btn btn-success btn-sm" (click)="approve(reservation.id)">Aceptar</button>
+<button class="btn btn-danger btn-sm" (click)="reject(reservation.id)">Rechazar</button>
+</td>
+</tr> }</tbody>
+</table>
+</div>
+<div class="admin-section">
+<div class="admin-sub-header">
+<h3>Reservas procesadas</h3>
+</div>@if (!confirmed().length && !cancelled().length) { <p class="muted" style="padding: 12px 0 0;">No hay reservas procesadas.</p> } <table class="reservation-table">
+<thead>
+<tr>
+<th>Usuario</th>
+<th>Área</th>
+<th>Detalles</th>
+<th>Fecha y Hora</th>
+<th>Status</th>
+<th>Actualizado</th>
+</tr>
+</thead>
+<tbody>@for (reservation of confirmed(); track reservation.id) { <tr>
+<td>{{ reservation.userName }} ({{ reservation.userEmail }})</td>
+<td>{{ reservation.area }}</td>
+<td>{{ reservation.notes || 'Sin notas' }}</td>
+<td>{{ reservation.date }} · {{ reservation.time }}</td>
+<td>
+<span class="status confirmed">CONFIRMED</span>
+</td>
+<td>{{ reservation.updatedAt | date:'short' }}</td>
+</tr> }@for (reservation of cancelled(); track reservation.id) { <tr>
+<td>{{ reservation.userName }} ({{ reservation.userEmail }})</td>
+<td>{{ reservation.area }}</td>
+<td>{{ reservation.notes || 'Sin notas' }}</td>
+<td>{{ reservation.date }} · {{ reservation.time }}</td>
+<td>
+<span class="status cancelled">CANCELLED</span>
+</td>
+<td>{{ reservation.updatedAt | date:'short' }}</td>
+</tr> }</tbody>
+</table>
+</div>
+<div class="admin-section">
+<div class="admin-sub-header">
+<h3>Usuarios registrados ({{ adminUsers().length }})</h3>
+</div>
+<table class="user-table">
+<thead>
+<tr>
+<th>Nombre completo</th>
+<th>Email</th>
+<th>Rol</th>
+<th>Fecha de registro</th>
+</tr>
+</thead>
+<tbody>@for (user of adminUsers(); track user.id) { <tr>
+<td>{{ user.name }}</td>
+<td>{{ user.email }}</td>
+<td>
+<span class="status" [class.pending]="user.role === 'USER'" [class.confirmed]="user.role === 'ADMIN'">{{ user.role }}</span>
+</td>
+<td>{{ user.createdAt | date:'short' }}</td>
+</tr> }@if (!adminUsers().length) { <tr>
+<td colspan="4" class="empty-row">Cargando usuarios...</td>
+</tr> }</tbody>
+</table>
+</div> } @else { <div class="panel-heading">
+<div>
+<h2>Mis reservas</h2>
+<p class="muted">{{ reservations().length }} registros encontrados</p>
+</div>
+<button class="btn btn-outline btn-sm" (click)="loadReservations()">Actualizar</button>
+</div>
+<div class="sub-section">
+<div class="sub-section-heading">
+<h3>Mis reservas pendientes</h3>
+<span class="status pending">{{ pending().length }}</span>
+</div>@if (!pending().length) { <p class="muted" style="padding: 12px 0 0;">No tenés reservas pendientes.</p> } @for (reservation of pending(); track reservation.id) { <article class="reservation">
+<div class="date-badge">
+<strong>{{ reservation.date | slice: 8: 10 }}</strong>
+<span>{{ reservation.date | slice: 5: 7 }}</span>
+</div>
+<div class="reservation-info">
+<h3>{{ reservation.area }}</h3>
+<p>{{ reservation.date }} · {{ reservation.time }}</p>@if (reservation.notes) { <small>{{ reservation.notes }}</small> }</div>
+<div class="reservation-actions">
+<span class="status pending">PENDING</span>
+<button class="btn btn-outline btn-sm" (click)="cancel(reservation.id)">Cancelar</button>
+</div>
+</article> } </div>
+<div class="sub-section">
+<div class="sub-section-heading">
+<h3>Reservas aceptadas</h3>
+<span class="status confirmed">{{ confirmed().length }}</span>
+</div>@if (!confirmed().length) { <p class="muted" style="padding: 12px 0 0;">Aún no tenés reservas aceptadas.</p> } @for (reservation of confirmed(); track reservation.id) { <article class="reservation">
+<div class="date-badge">
+<strong>{{ reservation.date | slice: 8: 10 }}</strong>
+<span>{{ reservation.date | slice: 5: 7 }}</span>
+</div>
+<div class="reservation-info">
+<h3>{{ reservation.area }}</h3>
+<p>{{ reservation.date }} · {{ reservation.time }}</p>
+<small class="notice-confirmed">Confirmada por el administrador · {{ reservation.updatedAt | date:'shortTime' }}</small>@if (reservation.notes) { <small>{{ reservation.notes }}</small> } </div>
+<div class="reservation-actions">
+<span class="status confirmed">CONFIRMED</span>
+</div>
+</article> } </div> }</section>
+<section class="panel list-panel">
+<div class="panel-heading">
+<div>
+<h2>Reservas canceladas</h2>
+<p class="muted">{{ cancelled().length }} registros</p>
+</div>
+</div>@if (cancelled().length) { @for (reservation of cancelled(); track reservation.id) { <article class="reservation">
+<div class="date-badge">
+<strong>{{ reservation.date | slice: 8: 10 }}</strong>
+<span>{{ reservation.date | slice: 5: 7 }}</span>
+</div>
+<div class="reservation-info">
+<h3>{{ reservation.area }}</h3>
+<p>{{ reservation.date }} · {{ reservation.time }}</p>@if (reservation.notes) { <small>{{ reservation.notes }}</small> }</div>
+<div class="reservation-actions">
+<span class="status cancelled">{{ reservation.status }}</span>
+<button class="btn btn-danger btn-sm" (click)="removeReservation(reservation.id)">Eliminar</button>
+</div>
+</article> } } @else { <div class="empty">
+<p>No hay reservas canceladas.</p>
+</div> }</section>
+</div>
+</main>
+</div>
+}
